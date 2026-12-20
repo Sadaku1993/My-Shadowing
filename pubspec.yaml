@@ -1,0 +1,29 @@
+name: my_shadowing_app
+description: iOS向けシャドーイング練習アプリ
+dpublish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  flutter_riverpod: ^2.5.1
+  just_audio: ^0.9.38
+  record: ^5.1.2
+  file_picker: ^8.0.6
+  permission_handler: ^11.3.1
+  path_provider: ^2.1.4
+  shared_preferences: ^2.3.2
+
+  # Riverpod + Hiveを選択する場合はHiveパッケージを追加する
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
