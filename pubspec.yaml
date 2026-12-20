@@ -1,6 +1,6 @@
 name: my_shadowing_app
 description: iOS向けシャドーイング練習アプリ
-dpublish_to: 'none'
+publish_to: 'none'
 version: 1.0.0+1
 
 environment:
