@@ -99,3 +99,92 @@ request.
 ```bash
 pytest
 ```
+
+## 日本語
+
+Shadowing App の FastAPI バックエンドです。ヘルスチェックと、AIによる発音評価APIを提供します。
+
+### 必要環境
+
+- Python 3.11以上
+- 仮想環境の利用を推奨
+
+### セットアップ
+
+リポジトリのルートから実行します。
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+ヘルスチェックにGeminiの認証情報は不要です。Gemini接続確認や発音評価を行う前に、`.env` に有効な `GEMINI_API_KEY` と利用可能な `GEMINI_MODEL` を設定してください。`.env` はGitHubへコミットしないでください。
+
+### サーバーの起動
+
+```bash
+uvicorn app.main:app --reload
+```
+
+APIは `http://127.0.0.1:8000` で利用できます。対話形式のAPIドキュメントは `http://127.0.0.1:8000/docs` で確認できます。
+
+ヘルスチェック:
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+期待されるレスポンス:
+
+```json
+{"status":"ok"}
+```
+
+### Gemini接続確認
+
+`.env` に有効な認証情報とモデル名を設定したうえで、次を実行します。
+
+```bash
+python -m scripts.check_gemini
+```
+
+Geminiへ短いテキストプロンプトを送り、応答を表示します。音声のアップロードや保存は行いません。
+
+### 発音評価API
+
+`POST /api/v1/pronunciation/evaluate` は `multipart/form-data` を受け付けます。
+
+|フィールド|型|必須|説明|
+|---|---|---|---|
+|`reference_text`|文字列|はい|お手本となる英文|
+|`audio_file`|ファイル|はい|WAV、MP3、またはM4A音声|
+
+呼び出し例:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/pronunciation/evaluate \
+  -F 'reference_text=I would like to improve my English speaking skills.' \
+  -F 'audio_file=@recording.m4a;type=audio/mp4'
+```
+
+JSONレスポンスには、総合スコア、発音・流暢さ・イントネーションのスコア、日本語のフィードバック、単語ごとのフィードバック、良かった点、改善点が含まれます。音声から十分に評価できない項目のスコアは `null` になります。スコアは0〜100の整数です。総合スコアは、評価可能な項目だけを対象に発音50%、流暢さ30%、イントネーション20%の重みを再計算して算出します。
+
+|HTTPステータス|意味|
+|---|---|
+|400|リクエストが不正、または音声が空|
+|413|音声ファイルが設定上限を超過|
+|415|非対応、または拡張子とMIMEタイプが不一致|
+|422|必須のmultipartフィールドが不足|
+|502|Geminiへのリクエストまたはレスポンス処理に失敗|
+|503|Geminiが利用不可、レート制限中、または未設定|
+
+音声は `MAX_AUDIO_SIZE_MB` の上限に従って検証され、リクエスト処理後にアプリケーションで保持しません。multipart処理中、フレームワークが一時的にファイルをディスクへ退避する場合があります。現在のM4AのMIMEタイプ設定（`audio/mp4`）は暫定であり、Gemini APIへの実接続で確認してください。
+
+### テスト
+
+```bash
+pytest
+```
