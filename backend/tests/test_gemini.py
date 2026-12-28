@@ -8,12 +8,16 @@ from app.services.gemini import GeminiService, GeminiServiceError
 
 
 class FakeModels:
-    def __init__(self, response: SimpleNamespace | None = None, error: Exception | None = None):
+    def __init__(
+        self,
+        response: SimpleNamespace | None = None,
+        error: Exception | None = None,
+    ):
         self.response = response
         self.error = error
-        self.request: dict[str, str] | None = None
+        self.request: dict[str, object] | None = None
 
-    def generate_content(self, **request: str) -> SimpleNamespace:
+    def generate_content(self, **request: object) -> SimpleNamespace:
         self.request = request
         if self.error:
             raise self.error
@@ -54,6 +58,27 @@ def test_generate_text_uses_configured_model_and_returns_response(
         "model": "test-model",
         "contents": "Reply with OK only.",
     }
+
+
+def test_generate_with_audio_sends_audio_with_canonical_mime_type(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    models = FakeModels(response=SimpleNamespace(text="Audio analyzed"))
+    configure_service(monkeypatch, models)
+
+    result = GeminiService().generate_with_audio(
+        "Analyze this recording.",
+        b"audio-bytes",
+        "audio/mp4",
+    )
+
+    assert result == "Audio analyzed"
+    assert models.request is not None
+    contents = models.request["contents"]
+    assert isinstance(contents, list)
+    assert contents[0] == "Analyze this recording."
+    assert contents[1].inline_data.data == b"audio-bytes"
+    assert contents[1].inline_data.mime_type == "audio/mp4"
 
 
 def test_service_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -28,10 +28,17 @@ class GeminiService:
         )
 
     def generate_text(self, prompt: str) -> str:
+        return self._generate_content(prompt)
+
+    def generate_with_audio(self, prompt: str, audio: bytes, mime_type: str) -> str:
+        audio_part = types.Part.from_bytes(data=audio, mime_type=mime_type)
+        return self._generate_content([prompt, audio_part])
+
+    def _generate_content(self, contents: str | list[str | types.Part]) -> str:
         try:
             response = self._client.models.generate_content(
                 model=self._model,
-                contents=prompt,
+                contents=contents,
             )
         except APIError as exc:
             logger.error("Gemini API request failed (%s)", type(exc).__name__)

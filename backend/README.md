@@ -56,6 +56,13 @@ python -m scripts.check_gemini
 The script sends a short text prompt to Gemini and prints the response. It does
 not upload or save audio.
 
+## Audio support
+
+The current service layer validates WAV (`audio/wav`), MP3 (`audio/mpeg`), and
+M4A (`audio/mp4`) uploads against the configured `MAX_AUDIO_SIZE_MB` limit and
+can send validated audio bytes to Gemini. The upload API route and structured
+evaluation response are planned for later phases.
+
 ## Tests
 
 ```bash
