@@ -1,0 +1,73 @@
+from types import SimpleNamespace
+
+import pytest
+
+from app.core.config import ConfigurationError, Settings
+from app.services import gemini
+from app.services.gemini import GeminiService, GeminiServiceError
+
+
+class FakeModels:
+    def __init__(self, response: SimpleNamespace | None = None, error: Exception | None = None):
+        self.response = response
+        self.error = error
+        self.request: dict[str, str] | None = None
+
+    def generate_content(self, **request: str) -> SimpleNamespace:
+        self.request = request
+        if self.error:
+            raise self.error
+        if self.response is None:
+            raise AssertionError("A fake response or error must be configured")
+        return self.response
+
+
+class FakeClient:
+    def __init__(self, models: FakeModels):
+        self.models = models
+
+
+def configure_service(
+    monkeypatch: pytest.MonkeyPatch,
+    models: FakeModels,
+    settings: Settings | None = None,
+) -> None:
+    configured_settings = settings or Settings("test-key", "test-model", 20)
+    monkeypatch.setattr(gemini, "get_settings", lambda: configured_settings)
+    monkeypatch.setattr(
+        gemini.genai,
+        "Client",
+        lambda api_key, http_options: FakeClient(models),
+    )
+
+
+def test_generate_text_uses_configured_model_and_returns_response(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    models = FakeModels(response=SimpleNamespace(text="OK"))
+    configure_service(monkeypatch, models)
+
+    result = GeminiService().generate_text("Reply with OK only.")
+
+    assert result == "OK"
+    assert models.request == {
+        "model": "test-model",
+        "contents": "Reply with OK only.",
+    }
+
+
+def test_service_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    configure_service(monkeypatch, FakeModels(), Settings(None, "test-model", 20))
+
+    with pytest.raises(ConfigurationError, match="GEMINI_API_KEY"):
+        GeminiService()
+
+
+def test_generate_text_wraps_gemini_api_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    from google.genai.errors import APIError
+
+    models = FakeModels(error=APIError(503, "service unavailable"))
+    configure_service(monkeypatch, models)
+
+    with pytest.raises(GeminiServiceError, match="Gemini API request failed"):
+        GeminiService().generate_text("Reply with OK only.")
