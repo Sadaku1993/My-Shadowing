@@ -80,9 +80,9 @@ def test_generate_with_audio_sends_audio_with_canonical_mime_type(
     assert models.request is not None
     contents = models.request["contents"]
     assert isinstance(contents, list)
-    assert contents[0] == "Analyze this recording."
-    assert contents[1].inline_data.data == b"audio-bytes"
-    assert contents[1].inline_data.mime_type == "audio/mp4"
+    assert contents[0].inline_data.data == b"audio-bytes"
+    assert contents[0].inline_data.mime_type == "audio/mp4"
+    assert contents[1] == "Analyze this recording."
     assert models.request["config"].response_mime_type == "application/json"
 
 

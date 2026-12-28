@@ -38,7 +38,7 @@ class GeminiService:
     def generate_with_audio(self, prompt: str, audio: bytes, mime_type: str) -> str:
         audio_part = types.Part.from_bytes(data=audio, mime_type=mime_type)
         return self._generate_content(
-            [prompt, audio_part],
+            [audio_part, prompt],
             json_response=True,
         )
 

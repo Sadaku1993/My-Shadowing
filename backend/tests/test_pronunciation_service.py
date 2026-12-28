@@ -53,7 +53,7 @@ def test_evaluate_parses_scores_and_renormalizes_available_weights() -> None:
     assert gemini_service.audio == b"audio"
     assert gemini_service.mime_type == "audio/mpeg"
     assert "I would like to improve my English." in gemini_service.prompt
-    assert "音声に基づいて" in gemini_service.prompt
+    assert "スコアは添付音声に基づき" in gemini_service.prompt
 
 
 def test_evaluate_returns_null_overall_when_all_scores_are_unavailable() -> None:
