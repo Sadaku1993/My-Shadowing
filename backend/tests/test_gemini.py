@@ -1,10 +1,14 @@
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from app.core.config import ConfigurationError, Settings
 from app.services import gemini
-from app.services.gemini import GeminiService, GeminiServiceError
+from app.services.gemini import (
+    GeminiService,
+    GeminiUnavailableError,
+)
 
 
 class FakeModels:
@@ -79,6 +83,7 @@ def test_generate_with_audio_sends_audio_with_canonical_mime_type(
     assert contents[0] == "Analyze this recording."
     assert contents[1].inline_data.data == b"audio-bytes"
     assert contents[1].inline_data.mime_type == "audio/mp4"
+    assert models.request["config"].response_mime_type == "application/json"
 
 
 def test_service_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -94,5 +99,15 @@ def test_generate_text_wraps_gemini_api_errors(monkeypatch: pytest.MonkeyPatch) 
     models = FakeModels(error=APIError(503, "service unavailable"))
     configure_service(monkeypatch, models)
 
-    with pytest.raises(GeminiServiceError, match="Gemini API request failed"):
+    with pytest.raises(GeminiUnavailableError, match="temporarily unavailable"):
+        GeminiService().generate_text("Reply with OK only.")
+
+
+def test_generate_text_maps_timeouts_to_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    models = FakeModels(error=httpx.ReadTimeout("request timed out"))
+    configure_service(monkeypatch, models)
+
+    with pytest.raises(GeminiUnavailableError, match="timed out"):
         GeminiService().generate_text("Reply with OK only.")

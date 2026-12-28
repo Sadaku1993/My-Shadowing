@@ -1,0 +1,83 @@
+import pytest
+
+from app.services.audio import AudioPayload
+from app.services.pronunciation_service import (
+    InvalidEvaluationResponse,
+    PronunciationService,
+)
+
+VALID_RESPONSE = """{
+  "pronunciation_score": 80,
+  "fluency_score": 60,
+  "intonation_score": null,
+  "feedback": "イントネーションは音声から十分に評価できませんでした。",
+  "word_feedback": [
+    {
+      "word": "improve",
+      "issue": "語尾が不明瞭です。",
+      "advice": "語尾の音を意識しましょう。"
+    }
+  ],
+  "strengths": ["話す速度が適切です。"],
+  "improvement_points": ["語尾を明瞭に発音しましょう。"]
+}"""
+
+
+class FakeGeminiService:
+    def __init__(self, response: str):
+        self.response = response
+        self.prompt: str | None = None
+        self.audio: bytes | None = None
+        self.mime_type: str | None = None
+
+    def generate_with_audio(self, prompt: str, audio: bytes, mime_type: str) -> str:
+        self.prompt = prompt
+        self.audio = audio
+        self.mime_type = mime_type
+        return self.response
+
+
+def test_evaluate_parses_scores_and_renormalizes_available_weights() -> None:
+    gemini_service = FakeGeminiService(VALID_RESPONSE)
+    service = PronunciationService(analyzer=gemini_service)
+
+    result = service.evaluate(
+        "I would like to improve my English.",
+        AudioPayload(b"audio", "audio/mpeg"),
+    )
+
+    assert result.overall_score == 73
+    assert result.pronunciation_score == 80
+    assert result.fluency_score == 60
+    assert result.intonation_score is None
+    assert gemini_service.audio == b"audio"
+    assert gemini_service.mime_type == "audio/mpeg"
+    assert "I would like to improve my English." in gemini_service.prompt
+    assert "音声に基づいて" in gemini_service.prompt
+
+
+def test_evaluate_returns_null_overall_when_all_scores_are_unavailable() -> None:
+    response = VALID_RESPONSE.replace(
+        '"pronunciation_score": 80,\n  "fluency_score": 60',
+        '"pronunciation_score": null,\n  "fluency_score": null',
+    )
+    service = PronunciationService(analyzer=FakeGeminiService(response))
+
+    result = service.evaluate("Sample.", AudioPayload(b"audio", "audio/wav"))
+
+    assert result.overall_score is None
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        "not json",
+        VALID_RESPONSE.replace('"pronunciation_score": 80', '"pronunciation_score": 101'),
+        VALID_RESPONSE.replace('"word": "improve",', '"unexpected": "value",'),
+    ],
+)
+def test_evaluate_rejects_invalid_gemini_responses(response: str) -> None:
+    service = PronunciationService(analyzer=FakeGeminiService(response))
+
+    with pytest.raises(InvalidEvaluationResponse):
+        service.evaluate("Sample.", AudioPayload(b"audio", "audio/wav"))

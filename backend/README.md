@@ -1,7 +1,7 @@
 # Backend
 
-FastAPI backend for the Shadowing App. The initial milestone starts with a health
-check endpoint; pronunciation evaluation will be added in later phases.
+FastAPI backend for the Shadowing App. It provides a health check and an
+AI-assisted pronunciation evaluation endpoint.
 
 ## Requirements
 
@@ -56,12 +56,43 @@ python -m scripts.check_gemini
 The script sends a short text prompt to Gemini and prints the response. It does
 not upload or save audio.
 
-## Audio support
+## Pronunciation evaluation API
 
-The current service layer validates WAV (`audio/wav`), MP3 (`audio/mpeg`), and
-M4A (`audio/mp4`) uploads against the configured `MAX_AUDIO_SIZE_MB` limit and
-can send validated audio bytes to Gemini. The upload API route and structured
-evaluation response are planned for later phases.
+`POST /api/v1/pronunciation/evaluate` accepts `multipart/form-data`:
+
+|Field|Type|Required|Description|
+|---|---|---|---|
+|`reference_text`|string|Yes|The English reference sentence|
+|`audio_file`|file|Yes|WAV, MP3, or M4A audio|
+
+Example:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/pronunciation/evaluate \
+  -F 'reference_text=I would like to improve my English speaking skills.' \
+  -F 'audio_file=@recording.m4a;type=audio/mp4'
+```
+
+The JSON response contains an overall score, pronunciation/fluency/intonation
+scores, Japanese feedback, word-level feedback, strengths, and improvement
+points. Scores are integers from 0 to 100 or `null` when the audio is not
+sufficient to assess that item. The overall score reweights the available
+pronunciation (50%), fluency (30%), and intonation (20%) scores.
+
+|Status|Meaning|
+|---|---|
+|400|Invalid request or empty audio|
+|413|Audio exceeds the configured size limit|
+|415|Unsupported or mismatched audio format/MIME type|
+|422|Required multipart field is missing|
+|502|Gemini request or response processing failed|
+|503|Gemini is unavailable, rate limited, or not configured|
+
+Uploads are validated against the `MAX_AUDIO_SIZE_MB` limit and are not retained
+by the application after the request. The multipart framework may temporarily
+spool uploads while parsing a request. The current M4A MIME mapping
+(`audio/mp4`) is provisional and should be confirmed with a live Gemini API
+request.
 
 ## Tests
 
