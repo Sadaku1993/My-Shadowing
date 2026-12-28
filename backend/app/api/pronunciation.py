@@ -66,7 +66,7 @@ async def evaluate_pronunciation(
         ) from exc
 
     try:
-        return PronunciationService().evaluate(reference_text, audio)
+        return PronunciationService(settings=settings).evaluate(reference_text, audio)
     except ConfigurationError as exc:
         logger.error("Gemini configuration is invalid: %s", exc)
         raise HTTPException(

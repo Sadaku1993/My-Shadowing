@@ -42,6 +42,27 @@ class GeminiService:
             json_response=True,
         )
 
+    def generate_with_reference_audio(
+        self,
+        prompt: str,
+        submitted_audio: bytes,
+        submitted_mime_type: str,
+        reference_audio: bytes,
+        reference_mime_type: str = "audio/mpeg",
+    ) -> str:
+        reference_part = types.Part.from_bytes(
+            data=reference_audio,
+            mime_type=reference_mime_type,
+        )
+        submitted_part = types.Part.from_bytes(
+            data=submitted_audio,
+            mime_type=submitted_mime_type,
+        )
+        return self._generate_content(
+            [reference_part, submitted_part, prompt],
+            json_response=True,
+        )
+
     def _generate_content(
         self,
         contents: str | list[str | types.Part],

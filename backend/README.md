@@ -24,6 +24,14 @@ The health check does not require Gemini credentials. Add a valid `GEMINI_API_KE
 and available `GEMINI_MODEL` to `.env` before checking the Gemini connection or
 enabling pronunciation evaluation. Do not commit `.env`.
 
+Native reference and text assets can be configured with:
+
+- `NATIVE_REFERENCE_AUDIO_PATH`: native reference audio file
+- `REFERENCE_TEXT_PATH`: reference text file
+
+Relative paths are resolved from the `backend/` directory. The defaults are
+`test_audio/correct_audio.mp3` and `test_audio/reference.txt`.
+
 ## Run
 
 ```bash
@@ -69,8 +77,8 @@ Example:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/pronunciation/evaluate \
-  -F 'reference_text=I would like to improve my English speaking skills.' \
-  -F 'audio_file=@recording.m4a;type=audio/mp4'
+  -F "reference_text=$(cat test_audio/reference.txt)" \
+  -F 'audio_file=@test_audio/recording.m4a;type=audio/mp4'
 ```
 
 The JSON response contains an overall score, pronunciation/fluency/intonation
@@ -78,6 +86,10 @@ scores, Japanese feedback, word-level feedback, strengths, and improvement
 points. Scores are integers from 0 to 100 or `null` when the audio is not
 sufficient to assess that item. The overall score reweights the available
 pronunciation (50%), fluency (30%), and intonation (20%) scores.
+
+When evaluating, the backend resolves `NATIVE_REFERENCE_AUDIO_PATH` and
+`REFERENCE_TEXT_PATH`, then compares the submitted audio with the configured
+native reference first and the configured text reference second.
 
 |Status|Meaning|
 |---|---|
@@ -95,6 +107,13 @@ spool uploads while parsing a request. The current M4A MIME mapping
 request.
 
 ## Tests
+
+Test audio files are stored in `test_audio/`.
+
+- `test_audio/correct_audio.mp3`: ElevenLabs reference pronunciation
+- `test_audio/recording.m4a`: synthetic test recording
+- `test_audio/recording.wav`: synthetic test recording in WAV format
+- `test_audio/reference.txt`: reference text
 
 ```bash
 pytest
@@ -122,6 +141,14 @@ cp .env.example .env
 ```
 
 ヘルスチェックにGeminiの認証情報は不要です。Gemini接続確認や発音評価を行う前に、`.env` に有効な `GEMINI_API_KEY` と利用可能な `GEMINI_MODEL` を設定してください。`.env` はGitHubへコミットしないでください。
+
+ネイティブ音声とテキスト参照は次の設定で指定できます。
+
+- `NATIVE_REFERENCE_AUDIO_PATH`: ネイティブ音声ファイル
+- `REFERENCE_TEXT_PATH`: お手本テキストファイル
+
+相対パスは `backend/` ディレクトリを基準に解決します。デフォルトは
+`test_audio/correct_audio.mp3` と `test_audio/reference.txt` です。
 
 ### サーバーの起動
 
@@ -166,11 +193,13 @@ Geminiへ短いテキストプロンプトを送り、応答を表示します�
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/pronunciation/evaluate \
-  -F 'reference_text=I would like to improve my English speaking skills.' \
-  -F 'audio_file=@recording.m4a;type=audio/mp4'
+  -F "reference_text=$(cat test_audio/reference.txt)" \
+  -F 'audio_file=@test_audio/recording.m4a;type=audio/mp4'
 ```
 
 JSONレスポンスには、総合スコア、発音・流暢さ・イントネーションのスコア、日本語のフィードバック、単語ごとのフィードバック、良かった点、改善点が含まれます。音声から十分に評価できない項目のスコアは `null` になります。スコアは0〜100の整数です。総合スコアは、評価可能な項目だけを対象に発音50%、流暢さ30%、イントネーション20%の重みを再計算して算出します。
+
+評価時は、`NATIVE_REFERENCE_AUDIO_PATH` と `REFERENCE_TEXT_PATH` を読み込み、提出音声をネイティブ音声と優先的に比較し、テキストを補助的に使用します。
 
 |HTTPステータス|意味|
 |---|---|
@@ -184,6 +213,13 @@ JSONレスポンスには、総合スコア、発音・流暢さ・イントネ�
 音声は `MAX_AUDIO_SIZE_MB` の上限に従って検証され、リクエスト処理後にアプリケーションで保持しません。multipart処理中、フレームワークが一時的にファイルをディスクへ退避する場合があります。現在のM4AのMIMEタイプ設定（`audio/mp4`）は暫定であり、Gemini APIへの実接続で確認してください。
 
 ### テスト
+
+テスト用の音声データは `test_audio/` に配置します。
+
+- `test_audio/correct_audio.mp3`: ElevenLabsによる正解発音
+- `test_audio/recording.m4a`: 合成テスト音声
+- `test_audio/recording.wav`: WAV形式の合成テスト音声
+- `test_audio/reference.txt`: お手本英文
 
 ```bash
 pytest

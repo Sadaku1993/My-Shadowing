@@ -43,7 +43,11 @@ def configure_request(
         "get_settings",
         lambda: Settings("test-key", "test-model", 1),
     )
-    monkeypatch.setattr(pronunciation_api, "PronunciationService", lambda: service)
+    monkeypatch.setattr(
+        pronunciation_api,
+        "PronunciationService",
+        lambda settings=None: service,
+    )
     return service
 
 

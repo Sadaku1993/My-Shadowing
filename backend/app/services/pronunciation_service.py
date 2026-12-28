@@ -1,9 +1,11 @@
 import json
 import logging
+from pathlib import Path
 from typing import Protocol
 
 from pydantic import ValidationError
 
+from app.core.config import ConfigurationError, Settings, get_settings
 from app.schemas.pronunciation import EvaluationContent, PronunciationResponse
 from app.services.audio import AudioPayload
 from app.services.gemini import GeminiService
@@ -12,7 +14,14 @@ logger = logging.getLogger(__name__)
 
 
 class PronunciationAnalyzer(Protocol):
-    def generate_with_audio(self, prompt: str, audio: bytes, mime_type: str) -> str:
+    def generate_with_reference_audio(
+        self,
+        prompt: str,
+        submitted_audio: bytes,
+        submitted_mime_type: str,
+        reference_audio: bytes,
+        reference_mime_type: str = "audio/mpeg",
+    ) -> str:
         ...
 
 
@@ -27,18 +36,47 @@ class PronunciationService:
         "intonation_score": 0.2,
     }
 
-    def __init__(self, analyzer: PronunciationAnalyzer | None = None) -> None:
+    def __init__(
+        self,
+        analyzer: PronunciationAnalyzer | None = None,
+        settings: Settings | None = None,
+    ) -> None:
         self._analyzer = analyzer or GeminiService()
+        self._settings = settings or get_settings()
 
     def evaluate(
         self,
         reference_text: str,
         audio: AudioPayload,
     ) -> PronunciationResponse:
-        response_text = self._analyzer.generate_with_audio(
-            self._build_prompt(reference_text),
+        backend_dir = Path(__file__).resolve().parents[2]
+        reference_text_path = self._resolve_asset_path(
+            self._settings.reference_text_path,
+            backend_dir,
+        )
+        reference_audio_path = self._resolve_asset_path(
+            self._settings.native_reference_audio_path,
+            backend_dir,
+        )
+        try:
+            reference_text_asset = reference_text_path.read_text(
+                encoding="utf-8"
+            ).strip()
+            reference_audio_asset = reference_audio_path.read_bytes()
+        except OSError as exc:
+            raise ConfigurationError(
+                f"Reference asset could not be read: {exc}"
+            ) from exc
+
+        prompt = self._build_prompt(
+            reference_text=reference_text_asset or reference_text,
+        )
+        response_text = self._analyzer.generate_with_reference_audio(
+            prompt,
             audio.data,
             audio.mime_type,
+            reference_audio_asset,
+            self._mime_type_for_path(reference_audio_path),
         )
         try:
             response_data = json.loads(response_text)
@@ -61,6 +99,21 @@ class PronunciationService:
             overall_score=self._calculate_overall_score(evaluation),
         )
 
+    @staticmethod
+    def _resolve_asset_path(asset_path: str, backend_dir: Path) -> Path:
+        path = Path(asset_path).expanduser()
+        if not path.is_absolute():
+            path = backend_dir / path
+        return path.resolve()
+
+    @staticmethod
+    def _mime_type_for_path(path: Path) -> str:
+        return {
+            ".mp3": "audio/mpeg",
+            ".m4a": "audio/mp4",
+            ".wav": "audio/wav",
+        }.get(path.suffix.lower(), "application/octet-stream")
+
     @classmethod
     def _calculate_overall_score(cls, evaluation: EvaluationContent) -> int | None:
         scores = (
@@ -78,13 +131,18 @@ class PronunciationService:
 
     @staticmethod
     def _build_prompt(reference_text: str) -> str:
-        return f"""添付された英語音声を実際に聞いて、お手本英文と比較してください。
-添付音声があるものとして分析し、音声がないとは答えないでください。
+        return f"""添付された2つの英語音声とテキストデータを比較して、提出音声を添削してください。
+
+優先順位:
+1. ネイティブ音声（添付音声の1つ目）を基準として、発音・リズム・イントネーションを比較する
+2. テキストデータを補助資料として、読み上げ内容の一致と単語単位の問題を確認する
 
 お手本英文:
 {reference_text}
 
-スコアは添付音声に基づき、確認できない項目はnullにしてください。
+添付音声の1つ目はネイティブの正解音声、2つ目は提出音声です。
+提出音声がネイティブ音声とどの点で異なるかを優先して評価してください。
+確認できない項目はnullにしてください。
 0から100の整数またはnullを使用し、フィードバックは日本語で記載してください。
 以下のJSONオブジェクトだけを返してください。Markdownやコードフェンスは付けないでください。
 

@@ -86,6 +86,30 @@ def test_generate_with_audio_sends_audio_with_canonical_mime_type(
     assert models.request["config"].response_mime_type == "application/json"
 
 
+def test_generate_with_reference_audio_prioritizes_native_audio(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    models = FakeModels(response=SimpleNamespace(text="Comparison complete"))
+    configure_service(monkeypatch, models)
+
+    result = GeminiService().generate_with_reference_audio(
+        "Compare the recordings.",
+        b"submitted-audio",
+        "audio/mp4",
+        b"native-audio",
+    )
+
+    assert result == "Comparison complete"
+    assert models.request is not None
+    contents = models.request["contents"]
+    assert isinstance(contents, list)
+    assert contents[0].inline_data.data == b"native-audio"
+    assert contents[0].inline_data.mime_type == "audio/mpeg"
+    assert contents[1].inline_data.data == b"submitted-audio"
+    assert contents[1].inline_data.mime_type == "audio/mp4"
+    assert contents[2] == "Compare the recordings."
+
+
 def test_service_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
     configure_service(monkeypatch, FakeModels(), Settings(None, "test-model", 20))
 
