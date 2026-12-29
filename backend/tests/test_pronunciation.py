@@ -25,10 +25,12 @@ class FakePronunciationService:
     def __init__(self, result: PronunciationResponse = _RESPONSE):
         self.result = result
         self.reference_text: str | None = None
+        self.reference_audio = None
         self.audio = None
 
-    def evaluate(self, reference_text: str, audio):
+    def evaluate(self, reference_text: str, reference_audio, audio):
         self.reference_text = reference_text
+        self.reference_audio = reference_audio
         self.audio = audio
         return self.result
 
@@ -61,7 +63,10 @@ def post_audio(
     return client.post(
         "/api/v1/pronunciation/evaluate",
         data={"reference_text": reference_text},
-        files={"audio_file": (filename, audio, content_type)},
+        files={
+            "reference_audio_file": ("reference.mp3", b"reference audio", "audio/mpeg"),
+            "audio_file": (filename, audio, content_type),
+        },
     )
 
 
@@ -75,6 +80,8 @@ def test_evaluate_endpoint_returns_pronunciation_result(
     assert response.status_code == 200
     assert response.json()["overall_score"] == 75
     assert service.reference_text == "I would like to improve my English."
+    assert service.reference_audio.data == b"reference audio"
+    assert service.reference_audio.mime_type == "audio/mpeg"
     assert service.audio.mime_type == "audio/mp4"
     assert service.audio.data == b"sample audio"
 
@@ -115,7 +122,7 @@ def test_evaluate_endpoint_returns_422_when_required_fields_are_missing() -> Non
 
 def test_evaluate_endpoint_maps_gemini_unavailable_to_503(monkeypatch) -> None:
     class UnavailableService:
-        def evaluate(self, reference_text, audio):
+        def evaluate(self, reference_text, reference_audio, audio):
             raise GeminiUnavailableError("private provider details")
 
     configure_request(monkeypatch, lambda: UnavailableService())
@@ -133,7 +140,7 @@ def test_evaluate_endpoint_maps_provider_and_schema_errors_to_502(monkeypatch) -
         InvalidEvaluationResponse("model output"),
     ):
         class FailingService:
-            def evaluate(self, reference_text, audio):
+            def evaluate(self, reference_text, reference_audio, audio):
                 raise error
 
         configure_request(monkeypatch, lambda: FailingService())

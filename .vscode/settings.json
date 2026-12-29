@@ -1,3 +1,7 @@
 {
-    "python.terminal.useEnvFile": true
+    "python.terminal.useEnvFile": true,
+    "editor.inlineSuggest.enabled": true,
+    "editor.quickSuggestions": {
+        "markdown": "on"
+    }
 }

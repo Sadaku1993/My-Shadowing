@@ -12,6 +12,8 @@ AI-assisted pronunciation evaluation endpoint.
 
 From the repository root:
 
+Linux/macOS:
+
 ```bash
 cd backend
 python3 -m venv .venv
@@ -20,17 +22,36 @@ python -m pip install -r requirements.txt
 cp .env.example .env
 ```
 
+Windows (PowerShell):
+
+```powershell
+cd backend
+python3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+If PowerShell blocks script execution, allow activation scripts for the current
+user and then activate the environment:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+.\.venv\Scripts\Activate.ps1
+```
+
+To leave the virtual environment:
+
+```text
+deactivate
+```
+
 The health check does not require Gemini credentials. Add a valid `GEMINI_API_KEY`
 and available `GEMINI_MODEL` to `.env` before checking the Gemini connection or
 enabling pronunciation evaluation. Do not commit `.env`.
 
-Native reference and text assets can be configured with:
-
-- `NATIVE_REFERENCE_AUDIO_PATH`: native reference audio file
-- `REFERENCE_TEXT_PATH`: reference text file
-
-Relative paths are resolved from the `backend/` directory. The defaults are
-`test_audio/correct_audio.mp3` and `test_audio/reference.txt`.
+The reference text and native reference audio are supplied with each request.
+They are not configured in `.env`.
 
 ## Run
 
@@ -71,13 +92,15 @@ not upload or save audio.
 |Field|Type|Required|Description|
 |---|---|---|---|
 |`reference_text`|string|Yes|The English reference sentence|
-|`audio_file`|file|Yes|WAV, MP3, or M4A audio|
+|`reference_audio_file`|file|Yes|Native reference WAV, MP3, or M4A audio|
+|`audio_file`|file|Yes|Submitted WAV, MP3, or M4A audio|
 
 Example:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/pronunciation/evaluate \
   -F "reference_text=$(cat test_audio/reference.txt)" \
+  -F 'reference_audio_file=@test_audio/correct_audio.mp3;type=audio/mpeg' \
   -F 'audio_file=@test_audio/recording.m4a;type=audio/mp4'
 ```
 
@@ -87,9 +110,8 @@ points. Scores are integers from 0 to 100 or `null` when the audio is not
 sufficient to assess that item. The overall score reweights the available
 pronunciation (50%), fluency (30%), and intonation (20%) scores.
 
-When evaluating, the backend resolves `NATIVE_REFERENCE_AUDIO_PATH` and
-`REFERENCE_TEXT_PATH`, then compares the submitted audio with the configured
-native reference first and the configured text reference second.
+When evaluating, the backend compares the submitted audio with the native
+reference audio and uses the reference text supplied in the same request.
 
 |Status|Meaning|
 |---|---|
@@ -108,16 +130,25 @@ request.
 
 ## Tests
 
-Test audio files are stored in `test_audio/`.
+Test audio files are stored in `test_audio/`. They are provided for manual API
+requests and are not directly referenced by the current automated test suite.
 
 - `test_audio/correct_audio.mp3`: ElevenLabs reference pronunciation
 - `test_audio/recording.m4a`: synthetic test recording
 - `test_audio/recording.wav`: synthetic test recording in WAV format
 - `test_audio/reference.txt`: reference text
 
+Run the automated test suite from the `backend/` directory after activating
+the virtual environment:
+
 ```bash
-pytest
+cd backend
+python -m pytest
 ```
+
+`pytest` is the test runner listed in `requirements.txt`. The suite in
+`tests/` checks health responses, audio validation, Gemini API request handling,
+pronunciation scoring, and error handling without requiring a live Gemini call.
 
 ## 日本語
 
@@ -132,6 +163,8 @@ Shadowing App の FastAPI バックエンドです。ヘルスチェックと、
 
 リポジトリのルートから実行します。
 
+Linux/macOS:
+
 ```bash
 cd backend
 python3 -m venv .venv
@@ -140,15 +173,34 @@ python -m pip install -r requirements.txt
 cp .env.example .env
 ```
 
+Windows（PowerShell）:
+
+```powershell
+cd backend
+python3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+PowerShellでスクリプト実行が禁止される場合は、現在のユーザーに対して
+スクリプトの実行を許可してから仮想環境を有効化します。
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+.\.venv\Scripts\Activate.ps1
+```
+
+仮想環境を終了する場合:
+
+```text
+deactivate
+```
+
 ヘルスチェックにGeminiの認証情報は不要です。Gemini接続確認や発音評価を行う前に、`.env` に有効な `GEMINI_API_KEY` と利用可能な `GEMINI_MODEL` を設定してください。`.env` はGitHubへコミットしないでください。
 
-ネイティブ音声とテキスト参照は次の設定で指定できます。
-
-- `NATIVE_REFERENCE_AUDIO_PATH`: ネイティブ音声ファイル
-- `REFERENCE_TEXT_PATH`: お手本テキストファイル
-
-相対パスは `backend/` ディレクトリを基準に解決します。デフォルトは
-`test_audio/correct_audio.mp3` と `test_audio/reference.txt` です。
+お手本テキストとネイティブ音声はリクエストごとに指定します。
+`.env`で設定する必要はありません。
 
 ### サーバーの起動
 
@@ -187,19 +239,21 @@ Geminiへ短いテキストプロンプトを送り、応答を表示します�
 |フィールド|型|必須|説明|
 |---|---|---|---|
 |`reference_text`|文字列|はい|お手本となる英文|
-|`audio_file`|ファイル|はい|WAV、MP3、またはM4A音声|
+|`reference_audio_file`|ファイル|はい|ネイティブ正解音声（WAV、MP3、またはM4A）|
+|`audio_file`|ファイル|はい|提出音声（WAV、MP3、またはM4A）|
 
 呼び出し例:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/pronunciation/evaluate \
   -F "reference_text=$(cat test_audio/reference.txt)" \
+  -F 'reference_audio_file=@test_audio/correct_audio.mp3;type=audio/mpeg' \
   -F 'audio_file=@test_audio/recording.m4a;type=audio/mp4'
 ```
 
 JSONレスポンスには、総合スコア、発音・流暢さ・イントネーションのスコア、日本語のフィードバック、単語ごとのフィードバック、良かった点、改善点が含まれます。音声から十分に評価できない項目のスコアは `null` になります。スコアは0〜100の整数です。総合スコアは、評価可能な項目だけを対象に発音50%、流暢さ30%、イントネーション20%の重みを再計算して算出します。
 
-評価時は、`NATIVE_REFERENCE_AUDIO_PATH` と `REFERENCE_TEXT_PATH` を読み込み、提出音声をネイティブ音声と優先的に比較し、テキストを補助的に使用します。
+評価時は、同じリクエストで指定されたネイティブ正解音声と提出音声を比較し、お手本テキストを補助資料として使用します。
 
 |HTTPステータス|意味|
 |---|---|
@@ -221,6 +275,15 @@ JSONレスポンスには、総合スコア、発音・流暢さ・イントネ�
 - `test_audio/recording.wav`: WAV形式の合成テスト音声
 - `test_audio/reference.txt`: お手本英文
 
+`test_audio/` の音声は手動API確認用であり、現在の自動テストからは直接参照されません。
+
+仮想環境を有効化した状態で `backend/` ディレクトリから自動テストを実行します。
+
 ```bash
-pytest
+cd backend
+python -m pytest
 ```
+
+`pytest` は `requirements.txt` に記載されたテストランナーです。`tests/`
+ディレクトリでは、ヘルスチェック、音声検証、Gemini APIリクエスト処理、
+発音スコア、エラー処理を検証します。Geminiへの実接続は不要です。

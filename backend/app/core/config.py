@@ -13,8 +13,6 @@ class Settings:
     gemini_api_key: str | None
     gemini_model: str | None
     max_audio_size_mb: int
-    native_reference_audio_path: str = "test_audio/correct_audio.mp3"
-    reference_text_path: str = "test_audio/reference.txt"
 
 
 def get_settings() -> Settings:
@@ -35,12 +33,4 @@ def get_settings() -> Settings:
         gemini_api_key=api_key.strip() if api_key else None,
         gemini_model=model.strip() if model else None,
         max_audio_size_mb=max_audio_size_mb,
-        native_reference_audio_path=os.getenv(
-            "NATIVE_REFERENCE_AUDIO_PATH",
-            "test_audio/correct_audio.mp3",
-        ).strip(),
-        reference_text_path=os.getenv(
-            "REFERENCE_TEXT_PATH",
-            "test_audio/reference.txt",
-        ).strip(),
     )

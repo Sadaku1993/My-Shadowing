@@ -1,7 +1,5 @@
-from pathlib import Path
-
 import pytest
-from app.core.config import ConfigurationError, Settings
+
 from app.services.audio import AudioPayload
 from app.services.pronunciation_service import (
     InvalidEvaluationResponse,
@@ -54,6 +52,7 @@ def test_evaluate_parses_scores_and_renormalizes_available_weights() -> None:
 
     result = service.evaluate(
         "I would like to improve my English.",
+        AudioPayload(b"reference", "audio/mpeg"),
         AudioPayload(b"audio", "audio/mpeg"),
     )
 
@@ -63,7 +62,7 @@ def test_evaluate_parses_scores_and_renormalizes_available_weights() -> None:
     assert result.intonation_score is None
     assert gemini_service.audio == b"audio"
     assert gemini_service.mime_type == "audio/mpeg"
-    assert gemini_service.reference_audio
+    assert gemini_service.reference_audio == b"reference"
     assert "ネイティブ音声" in gemini_service.prompt
     assert "テキストデータ" in gemini_service.prompt
 
@@ -75,56 +74,13 @@ def test_evaluate_returns_null_overall_when_all_scores_are_unavailable() -> None
     )
     service = PronunciationService(analyzer=FakeGeminiService(response))
 
-    result = service.evaluate("Sample.", AudioPayload(b"audio", "audio/wav"))
+    result = service.evaluate(
+        "Sample.",
+        AudioPayload(b"reference", "audio/mpeg"),
+        AudioPayload(b"audio", "audio/wav"),
+    )
 
     assert result.overall_score is None
-
-
-def test_evaluate_resolves_configured_reference_paths(tmp_path: Path) -> None:
-    reference_audio = tmp_path / "native.wav"
-    reference_text = tmp_path / "reference.txt"
-    reference_audio.write_bytes(b"native-audio")
-    reference_text.write_text("Configured reference text.", encoding="utf-8")
-    settings = Settings(
-        "test-key",
-        "test-model",
-        20,
-        native_reference_audio_path=str(reference_audio),
-        reference_text_path=str(reference_text),
-    )
-    gemini_service = FakeGeminiService(VALID_RESPONSE)
-
-    result = PronunciationService(
-        analyzer=gemini_service,
-        settings=settings,
-    ).evaluate(
-        "Submitted reference text.",
-        AudioPayload(b"submitted-audio", "audio/mpeg"),
-    )
-
-    assert result.overall_score == 73
-    assert gemini_service.reference_audio == b"native-audio"
-    assert "Configured reference text." in gemini_service.prompt
-    assert "Submitted reference text." not in gemini_service.prompt
-
-
-def test_evaluate_reports_missing_reference_asset(tmp_path: Path) -> None:
-    settings = Settings(
-        "test-key",
-        "test-model",
-        20,
-        native_reference_audio_path=str(tmp_path / "missing.mp3"),
-        reference_text_path=str(tmp_path / "missing.txt"),
-    )
-
-    with pytest.raises(ConfigurationError, match="Reference asset could not be read"):
-        PronunciationService(
-            analyzer=FakeGeminiService(VALID_RESPONSE),
-            settings=settings,
-        ).evaluate(
-            "Submitted reference text.",
-            AudioPayload(b"submitted-audio", "audio/mpeg"),
-        )
 
 
 @pytest.mark.parametrize(
@@ -139,4 +95,8 @@ def test_evaluate_rejects_invalid_gemini_responses(response: str) -> None:
     service = PronunciationService(analyzer=FakeGeminiService(response))
 
     with pytest.raises(InvalidEvaluationResponse):
-        service.evaluate("Sample.", AudioPayload(b"audio", "audio/wav"))
+        service.evaluate(
+            "Sample.",
+            AudioPayload(b"reference", "audio/mpeg"),
+            AudioPayload(b"audio", "audio/wav"),
+        )
