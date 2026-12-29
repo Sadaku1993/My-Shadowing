@@ -16,13 +16,16 @@ my-shadowing-app/
 │   ├── 09_development_roadmap.md
 │   └── design/
 │       ├── README.md
-│       ├── screen_flow.md
+│       ├── screen_transition_spec.md
 │       ├── ui_design_spec.md
 │       ├── screens/
-│       │   ├── library.md
-│       │   ├── practice.md
-│       │   ├── subtitle_settings.md
-│       │   └── history.md
+│       │   ├── SC-001.md
+│       │   ├── SC-002.md
+│       │   ├── SC-003.md
+│       │   ├── SC-004.md
+│       │   ├── SC-005.md
+│       │   ├── SC-006.md
+│       │   └── SC-007.md
 │       └── assets/
 │           └── README.md
 ├── assets/
@@ -47,7 +50,7 @@ my-shadowing-app/
 ## 方針
 
 - 設計資料は `docs/`、アプリ実行時に使う画像等は `assets/` に分離します。
-- `docs/design/`を画面遷移・UI仕様の正本とし、画面単位で仕様を分割します。
+- `docs/design/README.md`を画面仕様・画面IDの正本、`docs/design/screen_transition_spec.md`を画面遷移の正本、`docs/design/`をUI仕様の正本とし、画面単位で仕様を分割します。
 - Flutterコードはレイヤー別の空フォルダではなく、機能単位の`features/`を基本にします。機能内で必要に応じて`data/`, `domain/`, `presentation/`に分けます。
 - 初期段階では存在しない機能用の空ディレクトリを大量に作らず、実装開始時に追加します。
 - `ios/`などFlutter CLIが生成するプラットフォームファイルは、Flutterプロジェクト作成後に管理します。

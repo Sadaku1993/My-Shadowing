@@ -15,9 +15,9 @@ _RESPONSE = PronunciationResponse(
     fluency_score=70,
     intonation_score=65,
     feedback="明瞭に話せています。",
-    word_feedback=[],
-    strengths=["速度が適切です。"],
-    improvement_points=["抑揚を意識しましょう。"],
+    script="I would like to improve my English.",
+    good_points=[],
+    development_points=[],
 )
 
 
@@ -79,6 +79,7 @@ def test_evaluate_endpoint_returns_pronunciation_result(
 
     assert response.status_code == 200
     assert response.json()["overall_score"] == 75
+    assert response.json()["script"] == "I would like to improve my English."
     assert service.reference_text == "I would like to improve my English."
     assert service.reference_audio.data == b"reference audio"
     assert service.reference_audio.mime_type == "audio/mpeg"

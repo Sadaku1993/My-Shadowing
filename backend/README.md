@@ -1,158 +1,7 @@
 # Backend
 
-FastAPI backend for the Shadowing App. It provides a health check and an
-AI-assisted pronunciation evaluation endpoint.
-
-## Requirements
-
-- Python 3.11 or later
-- A virtual environment is recommended
-
-## Setup
-
-From the repository root:
-
-Linux/macOS:
-
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-cp .env.example .env
-```
-
-Windows (PowerShell):
-
-```powershell
-cd backend
-python3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-Copy-Item .env.example .env
-```
-
-If PowerShell blocks script execution, allow activation scripts for the current
-user and then activate the environment:
-
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-.\.venv\Scripts\Activate.ps1
-```
-
-To leave the virtual environment:
-
-```text
-deactivate
-```
-
-The health check does not require Gemini credentials. Add a valid `GEMINI_API_KEY`
-and available `GEMINI_MODEL` to `.env` before checking the Gemini connection or
-enabling pronunciation evaluation. Do not commit `.env`.
-
-The reference text and native reference audio are supplied with each request.
-They are not configured in `.env`.
-
-## Run
-
-```bash
-uvicorn app.main:app --reload
-```
-
-The API is available at `http://127.0.0.1:8000`. Interactive API documentation is
-available at `http://127.0.0.1:8000/docs`.
-
-Check the health endpoint:
-
-```bash
-curl http://127.0.0.1:8000/health
-```
-
-Expected response:
-
-```json
-{"status":"ok"}
-```
-
-## Check Gemini connection
-
-With valid credentials and a model configured in `.env`, run:
-
-```bash
-python -m scripts.check_gemini
-```
-
-The script sends a short text prompt to Gemini and prints the response. It does
-not upload or save audio.
-
-## Pronunciation evaluation API
-
-`POST /api/v1/pronunciation/evaluate` accepts `multipart/form-data`:
-
-|Field|Type|Required|Description|
-|---|---|---|---|
-|`reference_text`|string|Yes|The English reference sentence|
-|`reference_audio_file`|file|Yes|Native reference WAV, MP3, or M4A audio|
-|`audio_file`|file|Yes|Submitted WAV, MP3, or M4A audio|
-
-Example:
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/pronunciation/evaluate \
-  -F "reference_text=$(cat test_audio/reference.txt)" \
-  -F 'reference_audio_file=@test_audio/correct_audio.mp3;type=audio/mpeg' \
-  -F 'audio_file=@test_audio/recording.m4a;type=audio/mp4'
-```
-
-The JSON response contains an overall score, pronunciation/fluency/intonation
-scores, Japanese feedback, word-level feedback, strengths, and improvement
-points. Scores are integers from 0 to 100 or `null` when the audio is not
-sufficient to assess that item. The overall score reweights the available
-pronunciation (50%), fluency (30%), and intonation (20%) scores.
-
-When evaluating, the backend compares the submitted audio with the native
-reference audio and uses the reference text supplied in the same request.
-
-|Status|Meaning|
-|---|---|
-|400|Invalid request or empty audio|
-|413|Audio exceeds the configured size limit|
-|415|Unsupported or mismatched audio format/MIME type|
-|422|Required multipart field is missing|
-|502|Gemini request or response processing failed|
-|503|Gemini is unavailable, rate limited, or not configured|
-
-Uploads are validated against the `MAX_AUDIO_SIZE_MB` limit and are not retained
-by the application after the request. The multipart framework may temporarily
-spool uploads while parsing a request. The current M4A MIME mapping
-(`audio/mp4`) is provisional and should be confirmed with a live Gemini API
-request.
-
-## Tests
-
-Test audio files are stored in `test_audio/`. They are provided for manual API
-requests and are not directly referenced by the current automated test suite.
-
-- `test_audio/correct_audio.mp3`: ElevenLabs reference pronunciation
-- `test_audio/recording.m4a`: synthetic test recording
-- `test_audio/recording.wav`: synthetic test recording in WAV format
-- `test_audio/reference.txt`: reference text
-
-Run the automated test suite from the `backend/` directory after activating
-the virtual environment:
-
-```bash
-cd backend
-python -m pytest
-```
-
-`pytest` is the test runner listed in `requirements.txt`. The suite in
-`tests/` checks health responses, audio validation, Gemini API request handling,
-pronunciation scoring, and error handling without requiring a live Gemini call.
-
-## 日本語
-
-Shadowing App の FastAPI バックエンドです。ヘルスチェックと、AIによる発音評価APIを提供します。
+Shadowing App の FastAPI バックエンドです。ヘルスチェック、AIによる発音評価API、
+学習教材追加用の音声文字起こしAPIを提供します。
 
 ### 必要環境
 
@@ -202,6 +51,13 @@ deactivate
 お手本テキストとネイティブ音声はリクエストごとに指定します。
 `.env`で設定する必要はありません。
 
+### 添削観点の設定
+
+発音評価の添削観点・例・フィードバック優先順位・JSON出力指示は、
+`app/prompts/pronunciation_evaluation.md`を正本として管理します。
+詳細な設定方法、カテゴリ追加手順、例・優先順位・JSON出力の変更方法は、
+[app/prompts/README.md](app/prompts/README.md)を参照してください。
+
 ### サーバーの起動
 
 ```bash
@@ -242,18 +98,31 @@ Geminiへ短いテキストプロンプトを送り、応答を表示します�
 |`reference_audio_file`|ファイル|はい|ネイティブ正解音声（WAV、MP3、またはM4A）|
 |`audio_file`|ファイル|はい|提出音声（WAV、MP3、またはM4A）|
 
-呼び出し例:
+Linux/macOSの呼び出し例:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/pronunciation/evaluate \
-  -F "reference_text=$(cat test_audio/reference.txt)" \
-  -F 'reference_audio_file=@test_audio/correct_audio.mp3;type=audio/mpeg' \
-  -F 'audio_file=@test_audio/recording.m4a;type=audio/mp4'
+  -F "reference_text=$(cat test_audio/reference_text.txt)" \
+  -F 'reference_audio_file=@test_audio/reference_pronunciation.mp3;type=audio/mpeg' \
+  -F 'audio_file=@test_audio/synthetic_recording.m4a;type=audio/mp4'
 ```
 
-JSONレスポンスには、総合スコア、発音・流暢さ・イントネーションのスコア、日本語のフィードバック、単語ごとのフィードバック、良かった点、改善点が含まれます。音声から十分に評価できない項目のスコアは `null` になります。スコアは0〜100の整数です。総合スコアは、評価可能な項目だけを対象に発音50%、流暢さ30%、イントネーション20%の重みを再計算して算出します。
+Windows PowerShellの呼び出し例:
 
-評価時は、同じリクエストで指定されたネイティブ正解音声と提出音声を比較し、お手本テキストを補助資料として使用します。
+```powershell
+curl.exe -X POST "http://127.0.0.1:8000/api/v1/pronunciation/evaluate" `
+  -F "reference_text=$(Get-Content -Raw .\test_audio\reference_text.txt)" `
+  -F "reference_audio_file=@.\test_audio\reference_pronunciation.mp3;type=audio/mpeg" `
+  -F "audio_file=@.\test_audio\synthetic_recording.m4a;type=audio/mp4"
+```
+
+Windows PowerShellでは、`curl` は `Invoke-WebRequest` のエイリアスであり、
+curlの `-X` や `-F` を受け付けません。`curl.exe` を明示的に実行してください。
+PowerShellの行継続はバックスラッシュ（`\`）ではなくバックティック（`）を使用します。
+
+JSONレスポンスには、総合スコア、発音・流暢さ・イントネーションのスコア、日本語の全体フィードバック、お手本スクリプト、Good Point、Development Pointが含まれます。Good/Development Pointは対象フレーズ、分類（`連結`、`消失`、`フラップのT`、`弱系`、`正解音声との差`）、日本語フィードバック、改善アドバイスを持ちます。音声から十分に評価できない項目のスコアは `null` になります。スコアは0〜100の整数です。総合スコアは、評価可能な項目だけを対象に発音50%、流暢さ30%、イントネーション20%の重みを再計算して算出します。
+
+評価時は、同じリクエストで指定されたネイティブ正解音声と提出音声を比較し、お手本テキストを補助資料として使用します。添削の優先順位は、連結・消失・フラップのT・弱系の4つの音の変化を先に確認し、その後にネイティブ正解音声と提出音声が特に乖離している箇所を比較します。Good/Development Pointとしてフィードバックする対象は、この優先順位に従います。`script`はリクエストで指定されたお手本英文をそのまま返します。
 
 |HTTPステータス|意味|
 |---|---|
@@ -266,14 +135,23 @@ JSONレスポンスには、総合スコア、発音・流暢さ・イントネ�
 
 音声は `MAX_AUDIO_SIZE_MB` の上限に従って検証され、リクエスト処理後にアプリケーションで保持しません。multipart処理中、フレームワークが一時的にファイルをディスクへ退避する場合があります。現在のM4AのMIMEタイプ設定（`audio/mp4`）は暫定であり、Gemini APIへの実接続で確認してください。
 
+### 学習教材追加用・音声文字起こしAPI
+
+`POST /api/v1/transcription/create` は、SC-007の音声アップロードから英文テキストを作成するための独立APIです。
+発音評価APIとは別のルーター・サービス・スキーマ・プロンプトを使用します。
+
+`multipart/form-data` の `audio_file` フィールドに、WAV / MP3 / M4Aの音声を指定します。
+Geminiが音声内容を聞き、英文テキストだけを返します。レスポンスは `{"text":"..."}`です。
+音声が空、形式不正、上限超過の場合は、発音評価APIと同じ音声検証ルールでエラーになります。
+
 ### テスト
 
 テスト用の音声データは `test_audio/` に配置します。
 
-- `test_audio/correct_audio.mp3`: ElevenLabsによる正解発音
-- `test_audio/recording.m4a`: 合成テスト音声
-- `test_audio/recording.wav`: WAV形式の合成テスト音声
-- `test_audio/reference.txt`: お手本英文
+- `test_audio/reference_pronunciation.mp3`: 正解音声
+- `test_audio/synthetic_recording.m4a`: 合成テスト音声
+- `test_audio/synthetic_recording.wav`: WAV形式の合成テスト音声
+- `test_audio/reference_text.txt`: お手本英文
 
 `test_audio/` の音声は手動API確認用であり、現在の自動テストからは直接参照されません。
 

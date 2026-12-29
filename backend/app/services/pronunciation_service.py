@@ -5,6 +5,7 @@ from typing import Protocol
 from pydantic import ValidationError
 
 from app.core.config import Settings, get_settings
+from app.prompts import load_pronunciation_evaluation_prompt
 from app.schemas.pronunciation import EvaluationContent, PronunciationResponse
 from app.services.audio import AudioPayload
 from app.services.gemini import GeminiService
@@ -78,6 +79,7 @@ class PronunciationService:
         return PronunciationResponse(
             **evaluation.model_dump(),
             overall_score=self._calculate_overall_score(evaluation),
+            script=reference_text,
         )
 
 
@@ -98,30 +100,4 @@ class PronunciationService:
 
     @staticmethod
     def _build_prompt(reference_text: str) -> str:
-        return f"""添付された2つの英語音声とテキストデータを比較して、提出音声を添削してください。
-
-優先順位:
-1. ネイティブ音声（添付音声の1つ目）を基準として、発音・リズム・イントネーションを比較する
-2. テキストデータを補助資料として、読み上げ内容の一致と単語単位の問題を確認する
-
-お手本英文:
-{reference_text}
-
-添付音声の1つ目はネイティブの正解音声、2つ目は提出音声です。
-提出音声がネイティブ音声とどの点で異なるかを優先して評価してください。
-確認できない項目はnullにしてください。
-0から100の整数またはnullを使用し、フィードバックは日本語で記載してください。
-以下のJSONオブジェクトだけを返してください。Markdownやコードフェンスは付けないでください。
-
-{{
-  "pronunciation_score": 0,
-  "fluency_score": 0,
-  "intonation_score": 0,
-  "feedback": "日本語の全体評価",
-  "word_feedback": [
-    {{"word": "improve", "issue": "問題点", "advice": "改善方法"}}
-  ],
-  "strengths": ["良かった点"],
-  "improvement_points": ["改善点"]
-}}
-"""
+        return load_pronunciation_evaluation_prompt(reference_text)

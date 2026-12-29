@@ -86,6 +86,28 @@ def test_generate_with_audio_sends_audio_with_canonical_mime_type(
     assert models.request["config"].response_mime_type == "application/json"
 
 
+def test_generate_with_audio_text_returns_plain_text_without_json_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    models = FakeModels(response=SimpleNamespace(text="This is the transcript."))
+    configure_service(monkeypatch, models)
+
+    result = GeminiService().generate_with_audio_text(
+        "Transcribe this recording.",
+        b"audio-bytes",
+        "audio/mp4",
+    )
+
+    assert result == "This is the transcript."
+    assert models.request is not None
+    contents = models.request["contents"]
+    assert isinstance(contents, list)
+    assert contents[0].inline_data.data == b"audio-bytes"
+    assert contents[0].inline_data.mime_type == "audio/mp4"
+    assert contents[1] == "Transcribe this recording."
+    assert "config" not in models.request
+
+
 def test_generate_with_reference_audio_prioritizes_native_audio(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
