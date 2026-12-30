@@ -33,6 +33,7 @@ def test_transcribe_returns_gemini_text_and_sends_audio() -> None:
     result = service.transcribe(AudioPayload(b"audio", "audio/mp4"))
 
     assert result.text == "This is the transcript."
+    assert result.saved_path == ""
     assert analyzer.audio == b"audio"
     assert analyzer.mime_type == "audio/mp4"
     assert "音声に実際に話された英語だけ" in analyzer.prompt

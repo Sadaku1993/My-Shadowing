@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from app.api import transcription as transcription_api
@@ -16,7 +18,7 @@ class FakeTranscriptionService:
 
     def transcribe(self, audio):
         self.audio = audio
-        return TranscriptionResponse(text="This is the transcript.")
+        return TranscriptionResponse(text="This is the transcript.", saved_path="")
 
 
 def configure_request(monkeypatch, service_factory=FakeTranscriptionService):
@@ -42,19 +44,94 @@ def post_audio(
 ):
     return client.post(
         "/api/v1/transcription/create",
+        data={"output_directory": "test_output"},
         files={"audio_file": (filename, audio, content_type)},
     )
 
 
-def test_create_endpoint_returns_transcription(monkeypatch) -> None:
+def test_create_endpoint_returns_transcription_and_saves_text(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
     service = configure_request(monkeypatch)
 
-    response = post_audio()
+    response = client.post(
+        "/api/v1/transcription/create",
+        data={"output_directory": str(tmp_path)},
+        files={"audio_file": ("sample.m4a", b"sample audio", "audio/mp4")},
+    )
 
     assert response.status_code == 200
-    assert response.json() == {"text": "This is the transcript."}
+    assert response.json()["text"] == "This is the transcript."
+    assert response.json()["saved_path"] == str(
+        (tmp_path / "reference_text.txt").resolve()
+    )
+    assert (tmp_path / "reference_text.txt").read_text(encoding="utf-8") == (
+        "This is the transcript."
+    )
     assert service.audio.data == b"sample audio"
     assert service.audio.mime_type == "audio/mp4"
+
+
+def test_create_endpoint_saves_to_requested_filename(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    configure_request(monkeypatch)
+    requested_path = tmp_path / "custom_text.txt"
+
+    response = client.post(
+        "/api/v1/transcription/create",
+        data={
+            "output_directory": str(requested_path),
+        },
+        files={"audio_file": ("sample.m4a", b"sample audio", "audio/mp4")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["saved_path"] == str(requested_path.resolve())
+    assert requested_path.read_text(encoding="utf-8") == (
+        "This is the transcript."
+    )
+
+
+def test_create_endpoint_uses_default_filename_for_directory(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    configure_request(monkeypatch)
+
+    response = client.post(
+        "/api/v1/transcription/create",
+        data={"output_directory": str(tmp_path)},
+        files={"audio_file": ("sample.m4a", b"sample audio", "audio/mp4")},
+    )
+
+    assert response.status_code == 200
+    assert (tmp_path / "reference_text.txt").read_text(encoding="utf-8") == (
+        "This is the transcript."
+    )
+
+
+def test_create_endpoint_uses_optional_filename_for_directory(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    configure_request(monkeypatch)
+
+    response = client.post(
+        "/api/v1/transcription/create",
+        data={
+            "output_directory": str(tmp_path),
+            "output_filename": "custom.txt",
+        },
+        files={"audio_file": ("sample.m4a", b"sample audio", "audio/mp4")},
+    )
+
+    assert response.status_code == 200
+    assert (tmp_path / "custom.txt").read_text(encoding="utf-8") == (
+        "This is the transcript."
+    )
 
 
 def test_create_endpoint_rejects_unsupported_mime_type(monkeypatch) -> None:
@@ -69,6 +146,27 @@ def test_create_endpoint_rejects_empty_audio(monkeypatch) -> None:
     configure_request(monkeypatch)
 
     response = post_audio(audio=b"")
+
+    assert response.status_code == 400
+
+
+def test_create_endpoint_rejects_missing_output_directory() -> None:
+    response = client.post(
+        "/api/v1/transcription/create",
+        files={"audio_file": ("sample.m4a", b"sample audio", "audio/mp4")},
+    )
+
+    assert response.status_code == 422
+
+
+def test_create_endpoint_rejects_blank_output_directory(monkeypatch) -> None:
+    configure_request(monkeypatch)
+
+    response = client.post(
+        "/api/v1/transcription/create",
+        data={"output_directory": "  "},
+        files={"audio_file": ("sample.m4a", b"sample audio", "audio/mp4")},
+    )
 
     assert response.status_code == 400
 

@@ -1,6 +1,7 @@
 import logging
+from pathlib import Path
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.core.config import ConfigurationError, get_settings
 from app.schemas.transcription import TranscriptionResponse
@@ -18,12 +19,21 @@ from app.services.transcription_service import (
 
 router = APIRouter(prefix="/api/v1/transcription", tags=["transcription"])
 logger = logging.getLogger(__name__)
+_TRANSCRIPTION_FILENAME = "reference_text.txt"
 
 
 @router.post("/create", response_model=TranscriptionResponse)
 async def create_transcription(
+    output_directory: str = Form(...),
+    output_filename: str | None = Form(default=None),
     audio_file: UploadFile = File(...),
 ) -> TranscriptionResponse:
+    if not output_directory.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="保存先フォルダを指定してください",
+        )
+
     try:
         settings = get_settings()
     except ConfigurationError as exc:
@@ -49,7 +59,7 @@ async def create_transcription(
         raise HTTPException(status_code=400, detail="音声が空です") from exc
 
     try:
-        return TranscriptionService(settings=settings).transcribe(audio)
+        response = TranscriptionService(settings=settings).transcribe(audio)
     except ConfigurationError as exc:
         logger.error("Gemini configuration is invalid: %s", exc)
         raise HTTPException(
@@ -66,3 +76,37 @@ async def create_transcription(
             status_code=502,
             detail="AI文字起こしサービスとの通信に失敗しました",
         ) from exc
+
+    try:
+        output = Path(output_directory).expanduser()
+        if output.suffix.lower() == ".txt":
+            if output_filename:
+                raise HTTPException(
+                    status_code=400,
+                    detail="ファイルパスとファイル名を同時に指定できません",
+                )
+            saved_path = output.resolve()
+        else:
+            filename = (output_filename or _TRANSCRIPTION_FILENAME).strip()
+            if not filename:
+                filename = _TRANSCRIPTION_FILENAME
+            if Path(filename).name != filename:
+                raise HTTPException(
+                    status_code=400,
+                    detail="ファイル名にはフォルダパスを含められません",
+                )
+            output.mkdir(parents=True, exist_ok=True)
+            saved_path = (output / filename).resolve()
+        saved_path.parent.mkdir(parents=True, exist_ok=True)
+        saved_path.write_text(response.text, encoding="utf-8")
+    except (OSError, ValueError) as exc:
+        logger.error("Failed to save transcription text: %s", exc)
+        raise HTTPException(
+            status_code=500,
+            detail="文字起こしテキストの保存に失敗しました",
+        ) from exc
+
+    return TranscriptionResponse(
+        text=response.text,
+        saved_path=str(saved_path),
+    )

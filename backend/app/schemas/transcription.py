@@ -5,3 +5,4 @@ class TranscriptionResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: str
+    saved_path: str = ""

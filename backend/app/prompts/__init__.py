@@ -7,6 +7,7 @@ _PRONUNCIATION_EVALUATION_PROMPT_PATH = (
     Path(__file__).with_name("pronunciation_evaluation.md")
 )
 _TRANSCRIPTION_PROMPT_PATH = Path(__file__).with_name("audio_transcription.md")
+_AUDIO_SPLIT_PROMPT_PATH = Path(__file__).with_name("audio_split.md")
 
 
 def load_pronunciation_evaluation_prompt(reference_text: str) -> str:
@@ -24,6 +25,16 @@ def load_pronunciation_evaluation_prompt(reference_text: str) -> str:
 
 def load_audio_transcription_prompt() -> str:
     return _TRANSCRIPTION_PROMPT_PATH.read_text(encoding="utf-8")
+
+
+def load_audio_split_prompt(duration: float) -> str:
+    prompt = _AUDIO_SPLIT_PROMPT_PATH.read_text(encoding="utf-8")
+    return (
+        f"{prompt}\n\n"
+        f"音声の正確な長さは{duration:.4f}秒です。\n"
+        "必ず30秒以上60秒以下の区間を作り、最後の区間だけ30秒未満でも構いません。\n"
+        "短い導入部分だけを区間にしないでください。"
+    )
 
 
 @lru_cache(maxsize=1)
