@@ -1,10 +1,39 @@
 # 画面設計
 
-画面遷移図の正本は [`design/screen_transition_spec.md`](design/screen_transition_spec.md#画面遷移図)、UIデザインの正本は [`design/`](design/) に置いています。
+画面仕様の正本は `design/` 配下です。この文書は互換リンクとして残します。
 
-- [画面遷移図](design/screen_transition_spec.md#画面遷移図)
+## 正本
+
+- [画面ID・画面一覧](design/README.md)
+- [画面遷移仕様](design/screen_transition_spec.md)
 - [UIデザイン仕様](design/ui_design_spec.md)
-- [画面別仕様](design/screens/)
+- [画面仕様一覧](design/screens/README.md)
+- [SC-007 学習教材追加](design/screens/SC-007.md)
 - [デザイン素材](design/assets/)
 
-このファイルは既存リンクとの互換性のために残しています。画面仕様の更新は `docs/design/` 側に行ってください。
+## SC-007
+
+SC-007は教材一覧の＋ボタンから遷移し、音声データのみをアップロードする。Geminiが音声内容から英文テキストを作成し、作成結果・教材タイトルを確認後、元音声、全文テキスト、分割音声、分割文字起こしを教材として保存する。
+
+保存先はiOSアプリのDocuments配下の教材ID単位フォルダ。教材タイトルの初期値は元音声名から拡張子を除いた文字列で、空の場合は「学習教材」。同名音声は上書きせず新規教材IDで保存する。保存完了はファイル・メタデータ・教材一覧反映の検証後にのみ確定し、失敗時は新教材のファイル・メタデータ・一覧状態を以前の状態へ戻す。
+
+教材・録音はオフラインで利用可能。Gemini処理時のみ、FlutterからFastAPI backendへ通信し、backend経由でGeminiへ音声を送信する。
+一般サーバー通信・クラウド同期はMVP対象外。Gemini処理時のみのbackend通信をMVPに含める。
+
+現在のbackend統合処理APIは `POST /api/v1/reference/process`。正解音声を分割し、分割音声ごとに文字起こしする最終利用APIとして利用する。
+
+## 画面状態
+
+- 初期: 音声未選択
+- 選択済み: ファイル名・形式・サイズを表示
+- アップロード中: 進捗表示、操作無効化
+- Gemini処理中: 英文テキスト作成中
+- 作成完了: テキスト確認、再作成・保存・キャンセル
+- 保存中・保存完了・エラー
+
+## アクセシビリティ
+
+- VoiceOverで操作名・ファイル名・形式・サイズ・進捗・エラーを読み上げる
+- タップ領域44×44pt以上
+- Dynamic Type対応
+- 色だけでなく文字・アイコン・選択状態で状態を示す

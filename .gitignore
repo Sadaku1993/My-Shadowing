@@ -1,3 +1,5 @@
 # Keep private UI design assets local; only the folder instructions are tracked.
 /docs/design/assets/*
 !/docs/design/assets/README.md
+# Widget Preview related
+.widget_preview/

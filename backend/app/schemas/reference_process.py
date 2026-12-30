@@ -6,6 +6,8 @@ class ReferenceProcessSegment(BaseModel):
 
     audio_filename: str
     text_filename: str
+    segment_index: int | None = None
+    audio_download_url: str | None = None
     start: float
     end: float
     reason: str
@@ -18,3 +20,5 @@ class ReferenceProcessResponse(BaseModel):
     saved_directory: str
     source_filename: str
     segments: list[ReferenceProcessSegment]
+    process_id: str | None = None
+    expires_at: str | None = None

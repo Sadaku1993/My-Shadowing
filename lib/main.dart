@@ -1,25 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-void main() {
-  runApp(const MyShadowingApp());
-}
+import 'app/app.dart';
+import 'features/library/data/material_repository.dart';
 
-class MyShadowingApp extends StatelessWidget {
-  const MyShadowingApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'My-Shadowing',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-        useMaterial3: true,
-      ),
-      home: const Scaffold(
-        body: Center(
-          child: Text('My-Shadowing'),
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final preferences = await SharedPreferences.getInstance();
+  runApp(
+    ProviderScope(
+      overrides: [
+        materialRepositoryProvider.overrideWithValue(
+          SharedPreferencesMaterialRepository(preferences),
         ),
-      ),
-    );
-  }
+      ],
+      child: const MyShadowingApp(),
+    ),
+  );
 }
