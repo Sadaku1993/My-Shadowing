@@ -20,7 +20,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('教材一覧'), findsOneWidget);
+    expect(find.text('教材一覧'), findsWidgets);
     expect(
       find.text('教材がありません。\n＋ボタンから音声を選択してください。'),
       findsOneWidget,

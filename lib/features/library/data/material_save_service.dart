@@ -8,19 +8,38 @@ import '../domain/material.dart';
 import 'reference_process_api_service.dart';
 
 class MaterialSaveService {
+  MaterialSaveService({
+    Future<Directory> Function()? documentsDirectoryProvider,
+    String Function()? materialIdGenerator,
+    Future<void> Function(File file, String text)? metadataWriter,
+  })  : _documentsDirectoryProvider =
+            documentsDirectoryProvider ?? getApplicationDocumentsDirectory,
+        _materialIdGenerator = materialIdGenerator ??
+            (() =>
+                'material_${DateTime.now().millisecondsSinceEpoch}_${DateTime.now().microsecondsSinceEpoch}'),
+        _metadataWriter = metadataWriter ??
+            ((file, text) async {
+              await file.writeAsString(text, encoding: utf8);
+            });
+
+  final Future<Directory> Function() _documentsDirectoryProvider;
+  final String Function() _materialIdGenerator;
+  final Future<void> Function(File file, String text) _metadataWriter;
+
   Future<LearningMaterial> saveReferenceProcess({
     required String sourceAudioPath,
     required String title,
     required ReferenceProcessResponseDto response,
     required Map<int, Uint8List> segmentAudio,
   }) async {
-    final documents = await getApplicationDocumentsDirectory();
-    final materialId =
-        'material_${DateTime.now().millisecondsSinceEpoch}_${response.processId.substring(0, 8)}';
+    final documents = await _documentsDirectoryProvider();
+    final materialId = _materialIdGenerator();
     final materialDirectory =
         Directory('${documents.path}/My-Shadowing/materials/$materialId');
     final segmentsDirectory = Directory('${materialDirectory.path}/segments');
-    await segmentsDirectory.create(recursive: true);
+    final materialDirectoryForRollback = materialDirectory;
+    try {
+      await segmentsDirectory.create(recursive: true);
 
     final sourceExtension = sourceAudioPath.split('.').last.toLowerCase();
     final sourceAudio = File(
@@ -68,10 +87,24 @@ class MaterialSaveService {
     );
     final metadataFile =
         File('${materialDirectory.path}/metadata.json');
-    await metadataFile.writeAsString(
-      jsonEncode(material.toJson()),
-      encoding: utf8,
-    );
-    return material;
+      await _metadataWriter(
+        metadataFile,
+        jsonEncode(material.toJson()),
+      );
+      return material;
+    } catch (_) {
+      if (materialDirectoryForRollback.existsSync()) {
+        await materialDirectoryForRollback.delete(recursive: true);
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> deleteMaterial(LearningMaterial material) async {
+    final source = File(material.sourceAudioPath);
+    final directory = source.parent;
+    if (directory.existsSync()) {
+      await directory.delete(recursive: true);
+    }
   }
 }

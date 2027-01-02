@@ -149,6 +149,18 @@ def test_generate_text_wraps_gemini_api_errors(monkeypatch: pytest.MonkeyPatch) 
         GeminiService().generate_text("Reply with OK only.")
 
 
+def test_generate_text_maps_rate_limit_to_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from google.genai.errors import APIError
+
+    models = FakeModels(error=APIError(429, "rate limited"))
+    configure_service(monkeypatch, models)
+
+    with pytest.raises(GeminiUnavailableError, match="temporarily unavailable"):
+        GeminiService().generate_text("Reply with OK only.")
+
+
 def test_generate_text_maps_timeouts_to_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

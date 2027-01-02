@@ -53,6 +53,12 @@
 |SC-005-005<br/>削除確認|![SC-005-005 削除確認](assets/SC-005-005_削除確認.png)|SC-006-001<br/>添削結果|![SC-006-001 添削結果](assets/SC-006-001_添削結果.png)|SC-006-002<br/>スクリプト|![SC-006-002 スクリプト](assets/SC-006-002_スクリプト.png)|
 |SC-007<br/>学習教材追加|![SC-007 学習教材追加](assets/SC-007_学習教材追加.png)||||
 
+## SC-008 サンプルUI
+
+SC-008 Gemini接続設定のサンプルUIです。Figma画面正本ではなく、`ui_design_spec.md`と既存assetsを参考に作成したローカルサンプルです。
+
+![SC-008 Gemini接続設定 サンプルUI](assets/SC-008_Gemini接続設定.png)
+
 ## 資料
 
 - [`screen_transition_spec.md`](screen_transition_spec.md): 画面遷移仕様

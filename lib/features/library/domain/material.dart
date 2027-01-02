@@ -28,6 +28,30 @@ class LearningMaterial {
   @Deprecated('Use sourceAudioPath instead')
   String get filePath => sourceAudioPath;
 
+  LearningMaterial copyWith({
+    String? title,
+    String? sourceAudioPath,
+    String? fullTextPath,
+    String? subtitlePath,
+    String? text,
+    List<ReferenceSegment>? segments,
+    int? durationMs,
+    DateTime? lastPracticedAt,
+  }) {
+    return LearningMaterial(
+      id: id,
+      title: title ?? this.title,
+      sourceAudioPath: sourceAudioPath ?? this.sourceAudioPath,
+      fullTextPath: fullTextPath ?? this.fullTextPath,
+      subtitlePath: subtitlePath ?? this.subtitlePath,
+      text: text ?? this.text,
+      segments: segments ?? this.segments,
+      durationMs: durationMs ?? this.durationMs,
+      createdAt: createdAt,
+      lastPracticedAt: lastPracticedAt ?? this.lastPracticedAt,
+    );
+  }
+
   Map<String, Object?> toJson() => {
         'id': id,
         'title': title,

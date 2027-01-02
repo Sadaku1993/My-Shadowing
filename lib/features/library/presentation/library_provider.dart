@@ -31,4 +31,17 @@ class LibraryMaterialsNotifier
     await repository.saveAll(updated);
     state = AsyncData(updated);
   }
+
+  Future<void> markPracticed(String id, DateTime practicedAt) async {
+    final repository = ref.read(materialRepositoryProvider);
+    final current = state.value ?? const [];
+    final updated = current.map((material) {
+      if (material.id != id) {
+        return material;
+      }
+      return material.copyWith(lastPracticedAt: practicedAt);
+    }).toList(growable: false);
+    await repository.saveAll(updated);
+    state = AsyncData(updated);
+  }
 }

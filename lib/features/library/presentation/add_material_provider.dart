@@ -99,7 +99,12 @@ class AddMaterialNotifier extends Notifier<AddMaterialState> {
         response: response,
         segmentAudio: segmentAudio,
       );
-      await ref.read(libraryMaterialsProvider.notifier).add(material);
+      try {
+        await ref.read(libraryMaterialsProvider.notifier).add(material);
+      } catch (_) {
+        await ref.read(materialSaveServiceProvider).deleteMaterial(material);
+        rethrow;
+      }
       try {
         await api.deleteProcess(response.processId);
         state = const AddMaterialState(status: AddMaterialStatus.completed);
